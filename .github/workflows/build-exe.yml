@@ -27,7 +27,26 @@ jobs:
       - name: Build release executable
         shell: pwsh
         run: |
-          ./build.ps1 -Configuration Release
+          $repoRoot = $PWD
+          $webPanelDir = Join-Path $repoRoot 'web-panel'
+          $solutionPath = Join-Path $repoRoot 'Wand-Enhancer.sln'
+
+          pnpm --dir $webPanelDir install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'Web panel dependency install failed' }
+
+          pnpm --dir $webPanelDir run build
+          if ($LASTEXITCODE -ne 0) { throw 'Web panel build failed' }
+
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $installationPath = & $vswhere -latest -prerelease -products '*' -requires Microsoft.Component.MSBuild -property installationPath
+          if ([string]::IsNullOrWhiteSpace($installationPath)) { throw 'Visual Studio MSBuild was not found' }
+
+          $msbuild = Join-Path $installationPath 'MSBuild\Current\Bin\MSBuild.exe'
+          & $msbuild $solutionPath /m /t:Restore /p:RestorePackagesConfig=true
+          if ($LASTEXITCODE -ne 0) { throw 'NuGet restore failed' }
+
+          & $msbuild $solutionPath /m /p:Configuration=Release /p:Platform="Any CPU" /t:Build
+          if ($LASTEXITCODE -ne 0) { throw 'WPF executable build failed' }
 
       - name: Upload executable
         uses: actions/upload-artifact@v4
