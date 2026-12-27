@@ -20,7 +20,9 @@ jobs:
           node-version: 24
 
       - name: Enable pnpm
-        run: corepack enable
+        run: |
+          corepack enable
+          corepack prepare pnpm@10.17.0 --activate
 
       - name: Build release executable
         shell: pwsh
